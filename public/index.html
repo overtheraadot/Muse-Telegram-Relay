@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muse Relay · Telegram Routing</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/panel.js"></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="plane" viewBox="0 0 36 36"><path fill="currentColor" d="M3 15.5 32 4 24 32 15 22 28 8 11.5 19Z"/><path fill="currentColor" opacity=".55" d="M14 24v7l5-4z"/></symbol>
+<symbol id="branch" viewBox="0 0 24 24"><path d="M5 12h3c5 0 3-7 8-7h2M8 12c5 0 3 7 8 7h2"/><circle cx="4" cy="12" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="20" cy="19" r="2"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="refreshIcon" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M4.7 8a8 8 0 0 1 15.1 2M19.3 16a8 8 0 0 1-15.1-2"/></symbol>
+<symbol id="botsIcon" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="4"/><path d="M12 7V3H9M8 13v2m8-2v2"/></symbol>
+<symbol id="exitIcon" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m-1-8h12m-5-5 5 5-5 5"/></symbol>
+</svg>
+<p id="loading" role="status">Loading admin panel…</p>
+<main id="login" hidden>
+  <section class="loginBox">
+    <div class="brand"><svg><use href="#plane"/></svg>Muse <i>Relay</i></div>
+    <svg class="map" viewBox="0 0 380 142" aria-hidden="true">
+      <path class="flight" d="M-20 105C70 102 50 21 131 40S172 127 254 77S324 20 410 38"/>
+      <path class="flight faint" d="M-15 68C68 47 83 133 154 102S238 0 302 60S339 104 399 93"/>
+      <circle cx="125" cy="39" r="5"/><circle cx="306" cy="63" r="4"/>
+      <g transform="translate(168 31) rotate(-9)"><use href="#plane" width="70" height="70"/></g>
+    </svg>
+    <h1>Sign in to the admin panel</h1>
+    <p>Manage Telegram bots, Muses, and message routing rules.</p>
+    <form id="loginForm">
+      <label for="password">Admin password</label>
+      <input id="password" type="password" autocomplete="current-password" required placeholder="Enter the admin password">
+      <p id="loginError" class="error" role="alert"></p>
+      <button class="primary wide">Sign in</button>
+    </form>
+  </section>
+</main>
+<div id="desk" hidden>
+  <aside>
+    <div class="brand"><svg><use href="#plane"/></svg>Muse <i>Relay</i></div>
+    <div class="modules">
+      <button id="myMuses" aria-current="true"><svg><use href="#plane"/></svg>My Muses</button>
+      <button id="myGroups"><svg><use href="#branch"/></svg>Group settings</button>
+    </div>
+    <button class="new" id="new"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>New Muse</button>
+    <div class="asideLabel" id="museLabel">Assistants <span id="count"></span></div>
+    <nav id="list" aria-label="Switch Muse"></nav>
+    <div class="asideLabel" id="chatLabel" hidden>Discovered groups <span id="chatCount"></span></div>
+    <nav id="chatList" aria-label="Switch group" hidden></nav>
+    <div class="foot">
+      <button id="bots"><svg class="icon" aria-hidden="true"><use href="#botsIcon"/></svg><span>Telegram </span>bots</button>
+      <button id="logout"><svg class="icon" aria-hidden="true"><use href="#exitIcon"/></svg>Sign out</button>
+    </div>
+  </aside>
+  <main class="workspace" id="assistants">
+    <header><div class="crumb"><svg><use href="#plane"/></svg>My Muses <span>/</span> <b id="current"></b></div>
+      <div class="actions"><button id="help">Setup guide</button><button form="editor" class="primary" id="save">Save changes</button></div>
+    </header>
+    <div class="inner">
+      <div class="title"><h1 id="title"></h1><label class="toggle"><input type="checkbox" id="enabled" form="editor" aria-label="Enable Muse" role="switch"><span></span><b id="enabledText"></b></label></div>
+      <div class="tabs" id="tabs">
+        <button data-tab="profile" aria-pressed="true">Profile &amp; role</button>
+        <button data-tab="access">Access &amp; attachments</button>
+        <button data-tab="tools" id="toolsTab">Runtime &amp; keys</button>
+      </div>
+      <div class="columns" id="editorLayout">
+        <form id="editor">
+          <section data-page="profile">
+            <h2>Basics</h2>
+            <div class="row"><label>Name<input id="name" required maxlength="48" placeholder="e.g. User feedback"></label>
+              <label>Telegram bot<select id="bot" required></select></label></div>
+            <button type="button" class="link" id="connect"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>Connect another bot</button>
+          </section>
+          <section data-page="access" hidden>
+            <h2>Who can message</h2>
+            <div class="row"><label>Private chats<select id="dm"><option value="off">Off</option><option value="list">Allowlisted users only</option><option value="public">Everyone</option></select></label>
+              <label>Groups<select id="groupMode"><option value="off">Off</option><option value="list">Allowlisted users only</option><option value="public">All group members</option></select></label></div>
+            <label id="userField">User allowlist<input id="users" placeholder="Enter numeric Telegram user IDs, separated by commas"></label>
+            <div id="groupField">
+              <label>Available groups<select id="scope"><option value="all">All groups the bot is in</option><option value="some">Selected groups only</option></select></label>
+              <div id="groupChoices" hidden></div>
+              <small>Choose the reading scope, group rules, and smart moderation in “Group settings”.</small>
+            </div>
+            <div class="order"><label>Priority<input type="number" id="priority" required min="0" max="100" value="50"></label>
+              <small>Specified groups match first, then the user allowlist. Within the same scope, higher priority wins; ties go to the Muse created first.</small></div>
+          </section>
+          <section data-page="access" hidden>
+            <label>Attachments<select id="attachments"><option value="off">Off · Text only</option><option value="on">On · Receive media and files, send images or documents</option></select>
+              <small>Incoming limit 20 MiB; each completed task can send one attachment up to 8 MiB. Before enabling, update the Muse hook using the “Setup guide”.</small>
+            </label>
+          </section>
+          <section data-page="profile">
+            <div class="between"><h2>Role prompt</h2><button type="button" class="link" id="template">Use feedback support template</button></div>
+            <textarea id="prompt" rows="7" maxlength="6000" aria-label="Role prompt" placeholder="Describe this Muse's responsibilities, tone, and workflow. Leave blank to keep its original behavior."></textarea>
+            <div class="between"><small>Passed as system_prompt each time a task is claimed. Do not enter secrets.</small><small id="length"></small></div>
+          </section>
+          <section id="runtime" data-page="tools" hidden><div class="between"><h2>Runtime status</h2><button type="button" id="refresh" class="link"><svg class="icon" aria-hidden="true"><use href="#refreshIcon"/></svg>Refresh</button></div>
+            <dl><div><dt>Last poll</dt><dd id="last"></dd></div><div><dt>Pending</dt><dd id="pending"></dd></div><div><dt>Completed records</dt><dd id="done"></dd></div></dl>
+            <small>Counts only tasks still retained. Last poll records credentialed claim requests and updates about once a minute. Keyless checks while idle are not counted.</small>
+          </section>
+          <section id="keys" data-page="tools" hidden>
+            <h2>Access key</h2><p>After changing or resetting, the old key stops working immediately. Update the corresponding Muse's connector too.</p>
+            <div class="actions">
+              <button type="button" id="manageKey">View, copy, or change</button>
+              <button type="button" id="rotate">Reset randomly</button>
+            </div>
+          </section>
+          <div class="between bottom"><button type="button" id="remove" class="danger">Delete Muse</button><button class="primary" id="saveBottom">Save changes</button></div>
+        </form>
+        <div class="side">
+          <section class="route">
+            <h2>Routing preview</h2>
+            <div class="tg"><svg><use href="#plane"/></svg><b id="tgName"></b></div>
+            <div class="rails"><div id="dmPreview"></div><div id="groupPreview"></div></div>
+            <div class="destination"><svg><use href="#branch"/></svg><b id="dest"></b></div>
+            <small id="summary"></small>
+          </section>
+          <p class="note">When sharing one bot, each message goes to only one Muse. To let the same user privately chat with two Muses, connect a second bot.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <main class="workspace" id="groupPage" hidden>
+    <header>
+      <div class="crumb"><svg><use href="#branch"/></svg>Group settings</div>
+      <div class="actions"><button id="ownerSettings">Global permissions</button><button id="scan">Scan for groups</button><button id="saveGroup" class="primary">Save settings</button></div>
+    </header>
+    <div class="inner">
+      <p id="scanStatus" role="status" hidden></p>
+      <section id="emptyGroups">
+        <svg><use href="#branch"/></svg><h1>Discover the bot's groups</h1>
+        <p>Click “Scan for groups” to check existing group records, bot identities, and posting permissions.</p>
+        <button id="startScan" class="primary">Scan for groups</button>
+      </section>
+      <div id="groupDetail" hidden>
+        <div class="title"><div><h1 id="chatTitle"></h1><small id="chatId"></small></div><button id="refreshGroup">Refresh permissions</button></div>
+        <div class="tabs" id="groupTabs">
+          <button data-view="chat" aria-pressed="true">Replies &amp; permissions</button>
+          <button data-view="rules">Prompt &amp; group rules</button>
+          <button data-view="guard">Smart moderation</button>
+        </div>
+        <section data-group="chat" class="permissions"><h2>Bot permissions</h2><div id="botRights"></div></section>
+        <section data-group="chat" class="collab">
+          <h2>How assistants reply</h2>
+          <div class="modes" id="modes">
+            <button data-mode="solo">Reply independently<small>Responds only to users; replies are not shared</small></button>
+            <button data-mode="context">Free-form replies<small>Shared context; one assistant replies per message</small></button>
+            <button data-mode="auto">Auto discussion<small>After a user starts, assistants take turns adding to it</small></button>
+          </div>
+          <div id="participants">
+            <label class="reading">Reading scope<select id="reading"><option value="all">All group messages · No @ needed</option><option value="direct">Mentions or replies only · Assistants see each other's answers</option></select></label>
+            <small id="readInfo"></small>
+            <h3>Participating assistants</h3><p>Uses each assistant's user allowlist. Up to 8 assistant answers from the same topic in the last 6 hours are shared.</p>
+            <div id="speakers"></div>
+            <div id="discussion">
+              <label>Total turns<select id="turns"><option value="2">2 turns</option><option value="3" selected>3 turns</option><option value="4">4 turns</option><option value="5">5 turns</option><option value="6">6 turns</option></select></label>
+              <div class="sequence" id="sequence"></div>
+              <small>Starts with the first assistant to reply, then rotates in list order. The first answer counts toward the total and it ends within 10 minutes. Assistants not allowed to serve that user are skipped. Each turn uses Muse quota.</small>
+            </div>
+          </div>
+        </section>
+        <section data-group="rules" id="guidance" hidden>
+          <h2>Group-specific prompt</h2>
+          <p>Every Muse receives the group name, group ID, and topic ID. The prompt here is appended to each one's role settings and applies only in this group.</p>
+          <textarea id="groupPrompt" aria-label="Group-specific prompt" rows="5" maxlength="6000" placeholder="e.g. This is a photography group. When critiquing, talk about composition first, then give specific shooting advice."></textarea>
+          <div class="between"><h2>Group rules &amp; handling</h2><button class="link" id="ruleTemplate">Insert example</button></div>
+          <p>Spell out violation conditions, exceptions, and the corresponding actions. Group rules apply to all assistants; only the designated moderator can automatically handle violations. The global account can issue commands separately.</p>
+          <textarea id="groupRules" aria-label="Group rules and handling" rows="6" maxlength="6000" placeholder="e.g. Sharing links to work is allowed. Delete obvious fake-order ads; if unsure, take no action."></textarea>
+          <small>Leave blank to append nothing. Do not enter secrets or private information.</small>
+        </section>
+        <section data-group="guard" id="guard" hidden>
+          <div class="between"><h2>Moderator Muse</h2><button class="link" id="editRules">Edit group rules</button></div>
+          <p>Regular group messages go to the moderator assistant first, still filtered by the allowlist. Mentions of other bots keep the original routing. First update the assistant hooks using the “Setup guide”.</p>
+          <select id="moderator" aria-label="Moderator Muse"></select>
+          <small id="guardHint"></small>
+          <div id="guardOptions" hidden>
+            <div id="guardActions"></div>
+            <p id="banWarning" hidden>Banning in a supergroup also deletes that member's message history, which unbanning cannot restore. In a regular group, the member is removed.</p>
+            <small>At most one action per message, targeting only the current message or sender. The owner, admins, bots, and already-restricted members are protected.</small>
+          </div>
+        </section>
+        <section data-group="guard" class="collab" hidden>
+          <div class="between"><h2>Recent actions</h2><button id="loadLog" class="link"><svg class="icon" aria-hidden="true"><use href="#refreshIcon"/></svg>Refresh log</button></div>
+          <small>Kept for 30 days; showing the latest 30. If a result is unconfirmed, verify in Telegram.</small>
+          <div id="modLog" aria-live="polite"></div>
+        </section>
+        <div class="between bottom" id="groupFooter"><small id="groupHint"></small><button class="primary" id="applyGroup">Save settings</button></div>
+      </div>
+      <details id="findHelp"><summary>Can't find your group?</summary>
+        <p>Telegram doesn't provide a complete list of past groups. Send one of the commands below in the target group, then click “Scan for groups”. The command only registers the group; it doesn't wake assistants.</p>
+        <div id="scanCommands"></div>
+        <form id="manualGroup"><label>Or use a known group ID<input id="manualId" placeholder="e.g. -1001234567890" pattern="-[1-9][0-9]{0,15}" required></label><button>Find group</button></form>
+        <small>Scanning subscribes bots bound to this panel to join, leave, and status-change notifications. It won't send group messages.</small>
+      </details>
+    </div>
+  </main>
+</div>
+<dialog id="dialog" aria-labelledby="modalTitle">
+  <div class="between dialogTitle"><h2 id="modalTitle"></h2><button id="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
+  <form id="ownerForm" hidden>
+    <label>Numeric Telegram user ID<input id="ownerId" inputmode="numeric" pattern="[1-9][0-9]{0,15}" autocomplete="off" placeholder="Leave blank and save to unbind"></label>
+    <small>Message a connected bot privately with /muse_id to check your ID. Only one account can be bound.</small>
+    <p>All bots recognize this account. Reply to the target message in the group and send “封禁他”, “禁言他”, or “删除这条消息”, or use /ban, /mute, or /delete. A mute lasts 1 hour.</p>
+    <p>Direct commands don't require smart moderation or a Muse, but the bot needs the relevant admin permissions. Banning in a supergroup clears that member's message history and cannot be undone.</p>
+    <div class="actions"><button class="primary">Save global permissions</button></div>
+  </form>
+  <div id="botPanel" hidden>
+    <div id="botList"></div>
+    <form id="addBot">
+      <label>BotFather Token<input id="token" type="password" required autocomplete="off" placeholder="Paste the new bot's token"></label>
+      <p>Connecting replaces its existing webhook. Submitting a new token for the same added bot updates the binding.</p>
+      <button class="primary wide">Connect and set webhook</button>
+    </form>
+  </div>
+  <div id="guide" hidden>
+    <button id="showKey" class="wide">View access key</button>
+    <div id="secretArea" hidden>
+      <p id="keyNote"></p>
+      <div class="copy" id="keyRow"><input readonly id="key" aria-label="Access key" autocomplete="off"><button id="copyKey">Copy key</button></div>
+      <div class="actions"><button id="editKey">Change key</button></div>
+      <form id="keyForm" hidden>
+        <label>New key<input id="newKey" autocomplete="off" minlength="16" maxlength="128" required placeholder="16 to 128 characters; a random value is recommended"></label>
+        <small>Letters, digits, and . _ ~ + / - are allowed. The old key stops working immediately after saving.</small>
+        <div class="actions"><button type="button" id="cancelKey">Cancel</button><button class="primary">Save new key</button></div>
+      </form>
+    </div>
+    <p>New Muses have keyless checking on by default, so hooks that can't use credentials can check for tasks. Anyone who knows the check ID can see whether tasks are waiting, but can't read or claim messages. Turning it off invalidates the old ID.</p>
+    <button id="toggleSignal" class="wide">Turn on keyless checking</button>
+    <p id="guideMode"></p>
+    <textarea readonly id="instructions" rows="10" aria-label="Setup guide"></textarea>
+    <button id="copyGuide" class="primary wide">Copy setup guide</button>
+  </div>
+  <div id="confirmPanel" hidden><p id="question"></p><div class="actions"><button id="cancel">Cancel</button><button id="yes" class="primary">Confirm</button></div></div>
+  <p id="modalStatus" role="status"></p>
+  <p id="modalError" class="error" role="alert"></p>
+</dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

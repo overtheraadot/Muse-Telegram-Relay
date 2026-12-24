@@ -1,0 +1,22 @@
+{
+  "name": "muse-relay",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "cloudflare": {
+    "bindings": {
+      "DB": { "description": "Create a new empty D1 database for this instance. Tables are created automatically on first deployment." },
+      "ADMIN_PASSWORD": { "description": "Admin panel login password. Generate a unique random password with a password manager." },
+      "BRIDGE_KEY": { "description": "Generate a unique key with `openssl rand -hex 32` and back it up. It encrypts bot and assistant credentials; do not change it when changing the login password." }
+    }
+  },
+  "scripts": {
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "dev": "npm run db:local && wrangler dev --local",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy --keep-vars",
+    "test": "node test/fresh.mjs && node test/bridge.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}
